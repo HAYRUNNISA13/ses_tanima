@@ -1,0 +1,1003 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Depo AI Ajanı — Otonom İşlem Sistemi</title>
+    <meta name="description" content="Gelen mesaj ve e-postaları otomatik analiz edip depo işlemlerini gerçekleştiren yapay zeka destekli otonom ajan.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+    <style>
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        :root {
+            --bg-base:    #070b14;
+            --bg-card:    rgba(255,255,255,0.04);
+            --bg-card-hover: rgba(255,255,255,0.07);
+            --border:     rgba(255,255,255,0.08);
+            --border-accent: rgba(0,212,170,0.35);
+            --teal:       #00d4aa;
+            --teal-dim:   rgba(0,212,170,0.12);
+            --blue:       #3b82f6;
+            --blue-dim:   rgba(59,130,246,0.12);
+            --purple:     #8b5cf6;
+            --purple-dim: rgba(139,92,246,0.12);
+            --orange:     #f59e0b;
+            --orange-dim: rgba(245,158,11,0.12);
+            --red:        #ef4444;
+            --red-dim:    rgba(239,68,68,0.12);
+            --green:      #22c55e;
+            --green-dim:  rgba(34,197,94,0.12);
+            --text-primary: #f0f4ff;
+            --text-secondary: #8892a4;
+            --text-muted:  #4a5568;
+            --radius:      12px;
+            --radius-sm:   8px;
+            --shadow:      0 8px 32px rgba(0,0,0,0.4);
+        }
+
+        html, body {
+            height: 100%;
+            font-family: 'Inter', sans-serif;
+            background: var(--bg-base);
+            color: var(--text-primary);
+            overflow: hidden;
+        }
+
+        /* Background grid */
+        body::before {
+            content: '';
+            position: fixed; inset: 0;
+            background-image:
+                linear-gradient(rgba(0,212,170,0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(0,212,170,0.03) 1px, transparent 1px);
+            background-size: 40px 40px;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        /* Ambient glow blobs */
+        .ambient {
+            position: fixed; border-radius: 50%; filter: blur(80px);
+            pointer-events: none; z-index: 0;
+        }
+        .ambient-1 { width: 400px; height: 400px; background: rgba(0,212,170,0.06); top: -100px; left: -100px; }
+        .ambient-2 { width: 300px; height: 300px; background: rgba(139,92,246,0.06); bottom: -80px; right: 100px; }
+        .ambient-3 { width: 200px; height: 200px; background: rgba(59,130,246,0.05); top: 40%; left: 40%; }
+
+        .app { position: relative; z-index: 1; display: flex; flex-direction: column; height: 100vh; }
+
+        /* ── Header ── */
+        header {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 14px 24px;
+            border-bottom: 1px solid var(--border);
+            background: rgba(7,11,20,0.8);
+            backdrop-filter: blur(12px);
+            flex-shrink: 0;
+        }
+        .header-brand { display: flex; align-items: center; gap: 12px; }
+        .brand-icon {
+            width: 36px; height: 36px; border-radius: 10px;
+            background: linear-gradient(135deg, var(--teal), var(--blue));
+            display: flex; align-items: center; justify-content: center;
+            font-size: 18px; box-shadow: 0 0 20px rgba(0,212,170,0.4);
+        }
+        .brand-title { font-size: 15px; font-weight: 700; letter-spacing: -.3px; }
+        .brand-sub { font-size: 11px; color: var(--text-secondary); font-weight: 400; }
+        .agent-status {
+            display: flex; align-items: center; gap: 8px;
+            padding: 6px 14px; border-radius: 20px;
+            background: var(--green-dim); border: 1px solid rgba(34,197,94,0.25);
+            font-size: 12px; font-weight: 600; color: var(--green);
+        }
+        .status-dot {
+            width: 7px; height: 7px; border-radius: 50%;
+            background: var(--green);
+            animation: pulse-dot 2s infinite;
+        }
+        @keyframes pulse-dot { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.5;transform:scale(0.8)} }
+
+        /* ── Stats bar ── */
+        .stats-bar {
+            display: flex; gap: 1px;
+            background: var(--border);
+            border-bottom: 1px solid var(--border);
+            flex-shrink: 0;
+        }
+        .stat-item {
+            flex: 1; display: flex; align-items: center; gap: 10px;
+            padding: 10px 20px;
+            background: rgba(7,11,20,0.6);
+            transition: background .2s;
+        }
+        .stat-item:hover { background: var(--bg-card); }
+        .stat-icon { font-size: 18px; }
+        .stat-value { font-size: 20px; font-weight: 800; font-family: 'JetBrains Mono', monospace; }
+        .stat-label { font-size: 11px; color: var(--text-secondary); font-weight: 500; }
+        .stat-irsaliye .stat-value { color: var(--teal); }
+        .stat-stockin .stat-value  { color: var(--green); }
+        .stat-stockout .stat-value { color: var(--orange); }
+        .stat-total .stat-value    { color: var(--purple); }
+
+        /* ── Main grid ── */
+        .main-grid {
+            display: grid;
+            grid-template-columns: 300px 1fr 340px;
+            gap: 0;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        /* Panels */
+        .panel {
+            border-right: 1px solid var(--border);
+            display: flex; flex-direction: column;
+            overflow: hidden;
+        }
+        .panel:last-child { border-right: none; }
+        .panel-header {
+            padding: 14px 16px 10px;
+            border-bottom: 1px solid var(--border);
+            display: flex; align-items: center; justify-content: space-between;
+            flex-shrink: 0;
+        }
+        .panel-title {
+            font-size: 11px; font-weight: 700; letter-spacing: 1.2px;
+            text-transform: uppercase; color: var(--text-secondary);
+            display: flex; align-items: center; gap: 6px;
+        }
+        .panel-title span { font-size: 14px; }
+        .panel-badge {
+            font-size: 10px; font-weight: 700; padding: 2px 8px;
+            border-radius: 10px;
+        }
+        .badge-teal { background: var(--teal-dim); color: var(--teal); border: 1px solid rgba(0,212,170,0.2); }
+        .badge-blue { background: var(--blue-dim); color: var(--blue); border: 1px solid rgba(59,130,246,0.2); }
+        .panel-body { flex: 1; overflow-y: auto; padding: 12px; }
+        .panel-body::-webkit-scrollbar { width: 4px; }
+        .panel-body::-webkit-scrollbar-track { background: transparent; }
+        .panel-body::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+        /* ── Inbox ── */
+        .msg-card {
+            padding: 12px 14px; border-radius: var(--radius-sm);
+            border: 1px solid var(--border);
+            background: var(--bg-card);
+            margin-bottom: 8px;
+            cursor: pointer;
+            transition: all .2s;
+            position: relative; overflow: hidden;
+        }
+        .msg-card::before {
+            content: ''; position: absolute; left: 0; top: 0; bottom: 0;
+            width: 3px; border-radius: 2px 0 0 2px;
+            background: var(--border);
+            transition: background .2s;
+        }
+        .msg-card:hover { background: var(--bg-card-hover); border-color: rgba(0,212,170,0.2); transform: translateX(2px); }
+        .msg-card:hover::before { background: var(--teal); }
+        .msg-card.unread::before { background: var(--blue); }
+        .msg-card.processing::before { background: var(--orange); }
+        .msg-card.done::before { background: var(--green); }
+        .msg-card.done { opacity: 0.6; }
+        .msg-from { font-size: 11px; font-weight: 700; color: var(--text-secondary); margin-bottom: 3px; }
+        .msg-subject { font-size: 12px; font-weight: 600; color: var(--text-primary); margin-bottom: 4px; line-height: 1.3; }
+        .msg-preview { font-size: 11px; color: var(--text-secondary); line-height: 1.4;
+            display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+        .msg-meta { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; }
+        .msg-time { font-size: 10px; color: var(--text-muted); }
+        .msg-tag {
+            font-size: 10px; font-weight: 600; padding: 2px 7px; border-radius: 8px;
+        }
+        .tag-new { background: var(--blue-dim); color: var(--blue); }
+        .tag-process { background: var(--orange-dim); color: var(--orange); }
+        .tag-done { background: var(--green-dim); color: var(--green); }
+
+        /* ── Center Pipeline Panel ── */
+        .pipeline-center {
+            display: flex; flex-direction: column; align-items: center;
+            justify-content: flex-start; padding: 20px;
+            gap: 0;
+            overflow-y: auto;
+        }
+
+        .pipeline-idle {
+            display: flex; flex-direction: column; align-items: center;
+            justify-content: center; height: 100%; gap: 16px;
+            color: var(--text-secondary);
+            text-align: center;
+        }
+        .idle-robot { font-size: 64px; opacity: 0.4; animation: float 3s ease-in-out infinite; }
+        @keyframes float { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-8px)} }
+        .idle-text { font-size: 14px; line-height: 1.6; max-width: 240px; }
+        .idle-hint { font-size: 12px; color: var(--text-muted); }
+
+        /* Message being processed */
+        .processing-msg {
+            width: 100%; max-width: 520px;
+            background: var(--bg-card);
+            border: 1px solid var(--border-accent);
+            border-radius: var(--radius);
+            padding: 16px;
+            margin-bottom: 20px;
+            display: none;
+        }
+        .processing-msg.visible { display: block; animation: slideDown .3s ease; }
+        @keyframes slideDown { from{opacity:0;transform:translateY(-10px)} to{opacity:1;transform:translateY(0)} }
+        .pmsg-label { font-size: 10px; font-weight: 700; letter-spacing: 1px; color: var(--teal); text-transform: uppercase; margin-bottom: 6px; }
+        .pmsg-body { font-size: 12px; color: var(--text-primary); line-height: 1.6; font-style: italic; max-height: 80px; overflow: hidden; }
+
+        /* Pipeline steps */
+        .pipeline-steps { width: 100%; max-width: 520px; display: none; }
+        .pipeline-steps.visible { display: block; }
+
+        .pipe-step {
+            display: flex; gap: 16px; align-items: flex-start;
+            margin-bottom: 4px; position: relative;
+        }
+        .pipe-step:not(:last-child)::after {
+            content: '';
+            position: absolute; left: 19px; top: 40px;
+            width: 2px; height: 20px;
+            background: var(--border);
+            transition: background .4s;
+        }
+        .pipe-step.step-done:not(:last-child)::after { background: var(--teal); }
+
+        .step-icon-wrap {
+            width: 40px; height: 40px; border-radius: 50%; flex-shrink: 0;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 16px;
+            border: 2px solid var(--border);
+            background: var(--bg-card);
+            transition: all .4s;
+            position: relative;
+        }
+        .pipe-step.step-active .step-icon-wrap {
+            border-color: var(--teal);
+            background: var(--teal-dim);
+            box-shadow: 0 0 16px rgba(0,212,170,0.3);
+        }
+        .pipe-step.step-done .step-icon-wrap {
+            border-color: var(--green);
+            background: var(--green-dim);
+        }
+        .pipe-step.step-error .step-icon-wrap {
+            border-color: var(--red);
+            background: var(--red-dim);
+        }
+
+        /* Spinner on active step */
+        .step-spinner {
+            position: absolute; inset: -4px; border-radius: 50%;
+            border: 2px solid transparent;
+            border-top-color: var(--teal);
+            animation: spin .8s linear infinite;
+            display: none;
+        }
+        .pipe-step.step-active .step-spinner { display: block; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .step-content { flex: 1; padding-top: 8px; padding-bottom: 24px; }
+        .step-title { font-size: 13px; font-weight: 600; color: var(--text-secondary); margin-bottom: 4px; transition: color .3s; }
+        .pipe-step.step-active .step-title { color: var(--teal); }
+        .pipe-step.step-done .step-title  { color: var(--text-primary); }
+        .step-detail {
+            font-size: 11px; color: var(--text-muted); font-family: 'JetBrains Mono', monospace;
+            background: rgba(0,0,0,0.2); border-radius: 6px; padding: 6px 10px;
+            border: 1px solid var(--border); line-height: 1.5;
+            min-height: 32px;
+            transition: all .3s;
+            white-space: pre-wrap;
+        }
+        .pipe-step.step-done .step-detail { border-color: rgba(34,197,94,0.2); color: var(--text-secondary); }
+
+        /* Result card */
+        .result-card {
+            width: 100%; max-width: 520px;
+            border-radius: var(--radius);
+            padding: 16px 20px;
+            display: none; margin-top: 16px;
+            animation: popIn .4s cubic-bezier(0.34,1.56,0.64,1);
+        }
+        .result-card.visible { display: block; }
+        @keyframes popIn { from{opacity:0;transform:scale(0.92)} to{opacity:1;transform:scale(1)} }
+        .result-card.success { background: var(--green-dim); border: 1px solid rgba(34,197,94,0.3); }
+        .result-card.info    { background: var(--blue-dim);  border: 1px solid rgba(59,130,246,0.3); }
+        .result-emoji { font-size: 28px; margin-bottom: 8px; }
+        .result-title { font-size: 14px; font-weight: 700; margin-bottom: 4px; }
+        .result-detail { font-size: 12px; color: var(--text-secondary); line-height: 1.5; }
+        .result-no {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 13px; font-weight: 700;
+            color: var(--teal); margin-top: 8px;
+            padding: 4px 10px; background: var(--teal-dim);
+            border-radius: 6px; display: inline-block;
+        }
+
+        /* ── Action Log ── */
+        .log-item {
+            display: flex; gap: 10px; padding: 10px 12px;
+            border-radius: var(--radius-sm);
+            border: 1px solid var(--border);
+            background: var(--bg-card);
+            margin-bottom: 8px;
+            animation: slideIn .3s ease;
+        }
+        @keyframes slideIn { from{opacity:0;transform:translateX(20px)} to{opacity:1;transform:translateX(0)} }
+        .log-icon { font-size: 18px; flex-shrink: 0; margin-top: 1px; }
+        .log-msg { font-size: 12px; font-weight: 600; color: var(--text-primary); line-height: 1.4; margin-bottom: 3px; }
+        .log-sub { font-size: 10px; color: var(--text-secondary); font-family: 'JetBrains Mono', monospace; }
+        .log-time { font-size: 10px; color: var(--text-muted); flex-shrink: 0; margin-top: 2px; }
+        .log-empty { text-align: center; color: var(--text-muted); font-size: 13px; padding: 40px 20px; }
+
+        /* ── Bottom Input ── */
+        .bottom-bar {
+            border-top: 1px solid var(--border);
+            padding: 14px 20px;
+            background: rgba(7,11,20,0.9);
+            backdrop-filter: blur(12px);
+            display: flex; gap: 12px; align-items: flex-end;
+            flex-shrink: 0;
+        }
+        .input-wrap { flex: 1; position: relative; }
+        .input-label {
+            font-size: 10px; font-weight: 700; color: var(--text-secondary);
+            text-transform: uppercase; letter-spacing: 1px; margin-bottom: 6px;
+        }
+        #msg-input {
+            width: 100%; padding: 10px 14px; border-radius: var(--radius-sm);
+            background: var(--bg-card); border: 1px solid var(--border);
+            color: var(--text-primary); font-family: 'Inter', sans-serif;
+            font-size: 13px; outline: none; resize: none; height: 56px;
+            transition: border-color .2s, box-shadow .2s;
+        }
+        #msg-input:focus { border-color: var(--teal); box-shadow: 0 0 0 3px rgba(0,212,170,0.1); }
+        #msg-input::placeholder { color: var(--text-muted); }
+        .send-btn {
+            padding: 0 20px; height: 56px; border-radius: var(--radius-sm);
+            background: linear-gradient(135deg, var(--teal), #00b4d8);
+            border: none; cursor: pointer; color: #000;
+            font-family: 'Inter', sans-serif; font-size: 13px; font-weight: 700;
+            display: flex; align-items: center; gap: 8px; flex-shrink: 0;
+            transition: all .2s; align-self: flex-end;
+            box-shadow: 0 4px 15px rgba(0,212,170,0.3);
+        }
+        .send-btn:hover { transform: translateY(-1px); box-shadow: 0 6px 20px rgba(0,212,170,0.4); }
+        .send-btn:active { transform: translateY(0); }
+        .send-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+        /* Quick action chips */
+        .quick-chips {
+            display: flex; gap: 6px; flex-wrap: wrap; align-items: flex-end;
+        }
+        .chip {
+            padding: 6px 12px; border-radius: 20px;
+            border: 1px solid var(--border);
+            background: var(--bg-card); color: var(--text-secondary);
+            font-size: 11px; font-weight: 500; cursor: pointer;
+            transition: all .2s; white-space: nowrap;
+        }
+        .chip:hover { border-color: var(--teal); color: var(--teal); background: var(--teal-dim); }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar { width: 4px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+    </style>
+</head>
+<body>
+
+<div class="ambient ambient-1"></div>
+<div class="ambient ambient-2"></div>
+<div class="ambient ambient-3"></div>
+
+<div class="app">
+
+    <!-- HEADER -->
+    <header>
+        <div class="header-brand">
+            <div class="brand-icon">🤖</div>
+            <div>
+                <div class="brand-title">Depo AI Ajanı</div>
+                <div class="brand-sub">Otonom Mesaj İşleme & Depo Yönetimi Sistemi</div>
+            </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:12px">
+            <div style="font-size:11px;color:var(--text-secondary)">Son tarama: <span id="last-scan" style="color:var(--teal)">az önce</span></div>
+            <div class="agent-status"><div class="status-dot"></div> Ajan Aktif</div>
+        </div>
+    </header>
+
+    <!-- STATS BAR -->
+    <div class="stats-bar">
+        <div class="stat-item stat-irsaliye">
+            <div class="stat-icon">📄</div>
+            <div>
+                <div class="stat-value" id="stat-irsaliye">0</div>
+                <div class="stat-label">İrsaliye Oluşturuldu</div>
+            </div>
+        </div>
+        <div class="stat-item stat-stockin">
+            <div class="stat-icon">📦</div>
+            <div>
+                <div class="stat-value" id="stat-stockin">0</div>
+                <div class="stat-label">Stok Girişi</div>
+            </div>
+        </div>
+        <div class="stat-item stat-stockout">
+            <div class="stat-icon">🚚</div>
+            <div>
+                <div class="stat-value" id="stat-stockout">0</div>
+                <div class="stat-label">Stok Çıkışı</div>
+            </div>
+        </div>
+        <div class="stat-item stat-total">
+            <div class="stat-icon">⚡</div>
+            <div>
+                <div class="stat-value" id="stat-total">0</div>
+                <div class="stat-label">Toplam İşlem</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MAIN GRID -->
+    <div class="main-grid">
+
+        <!-- COL 1: INBOX -->
+        <div class="panel">
+            <div class="panel-header">
+                <div class="panel-title"><span>📨</span> Gelen Kutusu</div>
+                <div class="panel-badge badge-blue" id="inbox-count">5 mesaj</div>
+            </div>
+            <div class="panel-body" id="inbox-list">
+                <!-- injected by JS -->
+            </div>
+        </div>
+
+        <!-- COL 2: PIPELINE (CENTER) -->
+        <div class="panel" style="border-right:1px solid var(--border)">
+            <div class="panel-header">
+                <div class="panel-title"><span>⚙️</span> İşlem Akışı</div>
+                <div id="pipeline-status" class="panel-badge badge-teal">Bekleniyor</div>
+            </div>
+            <div class="pipeline-center panel-body">
+
+                <!-- Idle state -->
+                <div class="pipeline-idle" id="idle-view">
+                    <div class="idle-robot">🤖</div>
+                    <div class="idle-text">Mesaj veya e-posta geldiğinde otomatik olarak analiz edip işleyeceğim.</div>
+                    <div class="idle-hint">← Sol panelden bir mesaj seçin ya da aşağıya yazın</div>
+                </div>
+
+                <!-- Message being processed -->
+                <div class="processing-msg" id="processing-msg">
+                    <div class="pmsg-label">📨 İşlenen Mesaj</div>
+                    <div class="pmsg-body" id="pmsg-body"></div>
+                </div>
+
+                <!-- Pipeline steps -->
+                <div class="pipeline-steps" id="pipeline-steps">
+                    <div class="pipe-step" id="step-read">
+                        <div class="step-icon-wrap">📖<div class="step-spinner"></div></div>
+                        <div class="step-content">
+                            <div class="step-title">Mesajı Okuyorum</div>
+                            <div class="step-detail" id="detail-read">Bekleniyor...</div>
+                        </div>
+                    </div>
+                    <div class="pipe-step" id="step-understand">
+                        <div class="step-icon-wrap">🧠<div class="step-spinner"></div></div>
+                        <div class="step-content">
+                            <div class="step-title">Anlıyorum</div>
+                            <div class="step-detail" id="detail-understand">Bekleniyor...</div>
+                        </div>
+                    </div>
+                    <div class="pipe-step" id="step-process">
+                        <div class="step-icon-wrap">⚙️<div class="step-spinner"></div></div>
+                        <div class="step-content">
+                            <div class="step-title">İşlemi Yapıyorum</div>
+                            <div class="step-detail" id="detail-process">Bekleniyor...</div>
+                        </div>
+                    </div>
+                    <div class="pipe-step" id="step-report">
+                        <div class="step-icon-wrap">📢<div class="step-spinner"></div></div>
+                        <div class="step-content">
+                            <div class="step-title">Rapor Ediyorum</div>
+                            <div class="step-detail" id="detail-report">Bekleniyor...</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Result card -->
+                <div class="result-card" id="result-card">
+                    <div class="result-emoji" id="result-emoji">✅</div>
+                    <div class="result-title" id="result-title">İşlem Tamamlandı</div>
+                    <div class="result-detail" id="result-detail"></div>
+                    <div class="result-no" id="result-no"></div>
+                </div>
+
+            </div>
+        </div>
+
+        <!-- COL 3: ACTION LOG -->
+        <div class="panel">
+            <div class="panel-header">
+                <div class="panel-title"><span>📋</span> Yapılan İşlemler</div>
+                <div class="panel-badge badge-teal" id="log-count">0 işlem</div>
+            </div>
+            <div class="panel-body" id="action-log">
+                <div class="log-empty" id="log-empty">
+                    Henüz işlem yapılmadı.<br>
+                    <span style="font-size:24px;opacity:0.4">🤖</span>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- BOTTOM INPUT -->
+    <div class="bottom-bar">
+        <div style="display:flex;flex-direction:column;gap:8px;flex:1">
+            <div style="display:flex;gap:8px;align-items:center">
+                <div class="input-label">Mesaj / E-posta Yapıştır</div>
+                <div style="display:flex;gap:5px">
+                    <div class="chip" onclick="fillQuick('stogu_gir')">📦 Stok Giriş</div>
+                    <div class="chip" onclick="fillQuick('irsaliye')">📄 İrsaliye</div>
+                    <div class="chip" onclick="fillQuick('stoktan_cikar')">🚚 Stok Çıkış</div>
+                    <div class="chip" onclick="fillQuick('stok_sorgu')">🔍 Stok Sorgula</div>
+                    <div class="chip" onclick="fillQuick('siparis_kapat')">✅ Sipariş Kapat</div>
+                </div>
+            </div>
+            <div style="display:flex;gap:10px">
+                <textarea id="msg-input" placeholder="Örn: 'Bugün 150 adet Thinsulate TC2303 teslim edildi, irsaliye oluşturur musunuz?' veya herhangi bir iş yazışması yapıştırın..."></textarea>
+                <button class="send-btn" id="send-btn" onclick="sendMessage()">
+                    <span>🚀</span> Gönder
+                </button>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<script>
+// ══════════════════════════════════════════════════════════
+//  DEPO AI AJANI — NLU Engine + Agent Pipeline
+// ══════════════════════════════════════════════════════════
+
+// ── State ──
+const state = {
+    stats: { irsaliye: 0, stockin: 0, stockout: 0, total: 0 },
+    actionLog: [],
+    processing: false,
+    logCount: 0
+};
+
+// ── NLU Engine ──
+const NLU = {
+    detectIntent(text) {
+        const t = text.toLowerCase();
+
+        if (/irsaliye\s*(oluştur|yap|kес|aç|düzenle|istiyor|istiyorum|lazım)/.test(t))
+            return 'irsaliye_olustur';
+
+        if (/(teslim\s*edildi|kabul\s*edildi|geldi|girdi|giriş\s*yap|stoka\s*ekle|received|arrived|gelen\s*mal)/.test(t))
+            return 'stogu_gir';
+
+        if (/(stoktan?\s*(çıkar|çıkış|al|düş)|sevk\s*et|çıkarılacak|gönderilecek|sevkiyat)/.test(t))
+            return 'stoktan_cikar';
+
+        if (/(stok\s*durumu|kaç\s*adet|ne\s*kadar\s*(stok|var)|mevcut\s*(stok|miktar)|envanter\s*sorgula|bakiye)/.test(t))
+            return 'stok_sorgu';
+
+        if (/(sipariş.{0,30}kapat|tamamlandı\s*(olarak)?\s*(kapat|işaretle|güncelle)|close\s*order|siparişi\s*bitir)/.test(t))
+            return 'siparis_kapat';
+
+        // Fallback: if numbers + product + "geldi"
+        if (/\d+\s*(adet|m²|m2|kg|ton|paket|rulo|palet)/.test(t) && /(geldi|teslim|kabul|giriş)/.test(t))
+            return 'stogu_gir';
+
+        return 'genel_bilgi';
+    },
+
+    extractEntities(text) {
+        const e = {};
+
+        // Miktar + birim
+        const m1 = text.match(/(\d+(?:[.,]\d+)?)\s*(adet|m²|m2|kg|ton|paket|rulo|palet)/i);
+        if (m1) {
+            e.miktar = parseFloat(m1[1].replace(',', '.'));
+            e.birim = m1[2].replace('m2', 'm²');
+        }
+
+        // Ürün adı (önce spesifik, sonra genel)
+        const urunPatterns = [
+            /thinsulate[\s-][\w\d]+/i,
+            /\bTC[\s-]?\d{4}\b/i,
+            /akustik[\s-]\w+\s?\w*/i,
+            /\bPE[\s-]\w+\s?\w*/i,
+            /\bEPDM[\s-]?\w*/i,
+            /bant[\s-]\w+\s?\w*/i,
+        ];
+        for (const p of urunPatterns) {
+            const m = text.match(p);
+            if (m) { e.urun = m[0].trim(); break; }
+        }
+        if (!e.urun) {
+            // Genel ürün çıkarımı (büyük harfli kelimeler)
+            const m2 = text.match(/\b([A-ZÇŞÖĞÜİ][a-zçşöğüı]+(?:\s[A-ZÇŞÖĞÜİa-zçşöğüı]+)?)\b/);
+            if (m2 && !['Merhaba','Lütfen','Bugün','Saat','Sayın','Sevgili','Bilgilerinize'].includes(m2[1])) {
+                e.urun = m2[1];
+            }
+        }
+
+        // Sipariş no
+        const m3 = text.match(/#?((?:SIP|IE|AR|IR|ORD)[-\s]?\d{4}[-\s]?\d{2,4})/i);
+        if (m3) e.siparis_no = m3[0].toUpperCase();
+
+        // Firma
+        const m4 = text.match(/(?:firma|müşteri|tedarikçi|supplier)[:\s]+([A-ZÇŞÖĞÜİa-zçşöğüı\s]{3,35}?)(?:\n|,|\.)/i);
+        if (m4) e.firma = m4[1].trim();
+
+        // Blok/Raf
+        const m5 = text.match(/(?:blok|raf|alan|bölge)[:\s]*([A-Z]\d?)/i);
+        if (m5) e.blok = m5[1].toUpperCase();
+
+        return e;
+    }
+};
+
+// ── Action Executor ──
+function generateNo(prefix) {
+    const now = new Date();
+    const pad = n => String(n).padStart(2,'0');
+    return `${prefix}-${now.getFullYear()}-${pad(now.getMonth()+1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}`;
+}
+
+function executeAction(intent, entities) {
+    const urun   = entities.urun    || 'Bilinmeyen Ürün';
+    const miktar = entities.miktar  || '?';
+    const birim  = entities.birim   || 'adet';
+    const blok   = entities.blok    || 'A';
+    const sipNo  = entities.siparis_no || '';
+    const irNo   = generateNo('IR');
+    const hrkNo  = generateNo('HRK');
+
+    switch (intent) {
+        case 'stogu_gir':
+            state.stats.stockin++;
+            state.stats.irsaliye++;
+            state.stats.total++;
+            return {
+                emoji: '📦',
+                title: 'Stok Girişi Yapıldı',
+                detail: `${miktar} ${birim} ${urun} depoya kabul edildi. Blok ${blok}'ya yerleştirildi.`,
+                no: irNo,
+                logMsg: `📦 Stok Girişi: ${miktar} ${birim} ${urun}`,
+                logSub: `İrsaliye: ${irNo} • Blok: ${blok}`,
+                type: 'stogu_gir'
+            };
+        case 'irsaliye_olustur':
+            state.stats.irsaliye++;
+            state.stats.total++;
+            return {
+                emoji: '📄',
+                title: 'İrsaliye Oluşturuldu',
+                detail: `${urun} için ${miktar} ${birim} miktarında sevk irsaliyesi düzenlendi.`,
+                no: irNo,
+                logMsg: `📄 İrsaliye Oluşturuldu: ${urun}`,
+                logSub: `No: ${irNo} • Miktar: ${miktar} ${birim}`,
+                type: 'irsaliye_olustur'
+            };
+        case 'stoktan_cikar':
+            state.stats.stockout++;
+            state.stats.total++;
+            return {
+                emoji: '🚚',
+                title: 'Stok Çıkışı Yapıldı',
+                detail: `${miktar} ${birim} ${urun} stoktan çıkarıldı. Çıkış hareketi kaydedildi.`,
+                no: hrkNo,
+                logMsg: `🚚 Stok Çıkışı: ${miktar} ${birim} ${urun}`,
+                logSub: `Hareket No: ${hrkNo}`,
+                type: 'stoktan_cikar'
+            };
+        case 'stok_sorgu':
+            state.stats.total++;
+            const fakeStock = Math.floor(Math.random()*500)+50;
+            return {
+                emoji: '🔍',
+                title: 'Stok Bilgisi',
+                detail: `${urun} için mevcut stok: ${fakeStock} ${birim}. Son güncelleme: bugün.`,
+                no: '',
+                logMsg: `🔍 Stok Sorgulandı: ${urun}`,
+                logSub: `Mevcut: ${fakeStock} ${birim}`,
+                type: 'stok_sorgu'
+            };
+        case 'siparis_kapat':
+            state.stats.total++;
+            return {
+                emoji: '✅',
+                title: 'Sipariş Kapatıldı',
+                detail: `${sipNo || 'İlgili sipariş'} tamamlandı olarak işaretlendi. Sevkiyat kaydı oluşturuldu.`,
+                no: sipNo,
+                logMsg: `✅ Sipariş Kapatıldı: ${sipNo || urun}`,
+                logSub: `Durum: Tamamlandı`,
+                type: 'siparis_kapat'
+            };
+        default:
+            state.stats.total++;
+            return {
+                emoji: 'ℹ️',
+                title: 'Mesaj Alındı',
+                detail: 'Mesaj işlendi. Spesifik bir depo komutu tespit edilemedi.',
+                no: '',
+                logMsg: `ℹ️ Bilgi Mesajı Alındı`,
+                logSub: `Otomatik işlem gerekmedi`,
+                type: 'genel_bilgi'
+            };
+    }
+}
+
+// ── Animation Helpers ──
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+function setStep(stepId, state) {
+    const el = document.getElementById(stepId);
+    el.className = 'pipe-step step-' + state;
+}
+function setDetail(detailId, text) {
+    document.getElementById(detailId).textContent = text;
+}
+function typeDetail(detailId, text, delay=20) {
+    return new Promise(resolve => {
+        const el = document.getElementById(detailId);
+        el.textContent = '';
+        let i = 0;
+        const iv = setInterval(() => {
+            el.textContent += text[i++];
+            if (i >= text.length) { clearInterval(iv); resolve(); }
+        }, delay);
+    });
+}
+
+// ── Main Process Pipeline ──
+async function processMessage(text) {
+    if (state.processing) return;
+    state.processing = true;
+    document.getElementById('send-btn').disabled = true;
+    document.getElementById('pipeline-status').textContent = 'İşleniyor...';
+
+    // Show processing UI
+    document.getElementById('idle-view').style.display = 'none';
+    document.getElementById('processing-msg').classList.add('visible');
+    document.getElementById('pmsg-body').textContent = text.substring(0,200) + (text.length>200?'...':'');
+    document.getElementById('pipeline-steps').classList.add('visible');
+    document.getElementById('result-card').classList.remove('visible');
+
+    // Reset steps
+    ['step-read','step-understand','step-process','step-report'].forEach(id => {
+        document.getElementById(id).className = 'pipe-step';
+    });
+    ['detail-read','detail-understand','detail-process','detail-report'].forEach(id => {
+        setDetail(id, 'Bekleniyor...');
+    });
+
+    // ── STEP 1: Read ──
+    setStep('step-read', 'active');
+    await sleep(400);
+    const wordCount = text.split(/\s+/).length;
+    const charCount = text.length;
+    await typeDetail('detail-read', `${charCount} karakter, ${wordCount} kelime okundu.\nDil: Türkçe ✓`, 15);
+    await sleep(600);
+    setStep('step-read', 'done');
+
+    // ── STEP 2: Understand ──
+    setStep('step-understand', 'active');
+    await sleep(300);
+    const intent = NLU.detectIntent(text);
+    const entities = NLU.extractEntities(text);
+
+    const intentLabels = {
+        'stogu_gir':        '📦 Stok Girişi',
+        'irsaliye_olustur': '📄 İrsaliye Oluşturma',
+        'stoktan_cikar':    '🚚 Stok Çıkışı',
+        'stok_sorgu':       '🔍 Stok Sorgulama',
+        'siparis_kapat':    '✅ Sipariş Kapatma',
+        'genel_bilgi':      'ℹ️ Genel Bilgi',
+    };
+
+    let entStr = `Intent : ${intentLabels[intent] || intent}\n`;
+    if (entities.miktar) entStr += `Miktar : ${entities.miktar} ${entities.birim || 'adet'}\n`;
+    if (entities.urun)   entStr += `Ürün   : ${entities.urun}\n`;
+    if (entities.siparis_no) entStr += `Sipariş: ${entities.siparis_no}\n`;
+    if (entities.blok)   entStr += `Blok   : ${entities.blok}\n`;
+    if (entities.firma)  entStr += `Firma  : ${entities.firma}\n`;
+
+    await typeDetail('detail-understand', entStr.trim(), 12);
+    await sleep(700);
+    setStep('step-understand', 'done');
+
+    // ── STEP 3: Process ──
+    setStep('step-process', 'active');
+    await sleep(400);
+    await typeDetail('detail-process', 'Veritabanı bağlantısı kontrol ediliyor...\nİşlem kaydı oluşturuluyor...\nNumara üretiliyor...', 10);
+    await sleep(1000);
+
+    const result = executeAction(intent, entities);
+    setDetail('detail-process', `✓ İşlem başarıyla tamamlandı.`);
+    setStep('step-process', 'done');
+
+    // ── STEP 4: Report ──
+    setStep('step-report', 'active');
+    await sleep(300);
+    await typeDetail('detail-report', `${result.emoji} ${result.logMsg}\n${result.logSub}`, 12);
+    await sleep(500);
+    setStep('step-report', 'done');
+
+    // ── Show result ──
+    document.getElementById('result-emoji').textContent = result.emoji;
+    document.getElementById('result-title').textContent = result.title;
+    document.getElementById('result-detail').textContent = result.detail;
+    document.getElementById('result-no').textContent = result.no || '';
+    document.getElementById('result-no').style.display = result.no ? 'inline-block' : 'none';
+    const rc = document.getElementById('result-card');
+    rc.className = 'result-card visible ' + (intent==='genel_bilgi' ? 'info' : 'success');
+
+    // ── Update log ──
+    addToLog(result);
+    updateStats();
+
+    document.getElementById('pipeline-status').textContent = 'Tamamlandı ✓';
+    state.processing = false;
+    document.getElementById('send-btn').disabled = false;
+    updateLastScan();
+}
+
+function addToLog(result) {
+    state.logCount++;
+    const logEl = document.getElementById('action-log');
+    const emptyEl = document.getElementById('log-empty');
+    if (emptyEl) emptyEl.remove();
+
+    const now = new Date();
+    const time = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+
+    const div = document.createElement('div');
+    div.className = 'log-item';
+    div.innerHTML = `
+        <div class="log-icon">${result.emoji}</div>
+        <div style="flex:1">
+            <div class="log-msg">${result.title}</div>
+            <div class="log-sub">${result.logSub}</div>
+        </div>
+        <div class="log-time">${time}</div>
+    `;
+    logEl.insertBefore(div, logEl.firstChild);
+    document.getElementById('log-count').textContent = `${state.logCount} işlem`;
+}
+
+function updateStats() {
+    document.getElementById('stat-irsaliye').textContent = state.stats.irsaliye;
+    document.getElementById('stat-stockin').textContent  = state.stats.stockin;
+    document.getElementById('stat-stockout').textContent = state.stats.stockout;
+    document.getElementById('stat-total').textContent    = state.stats.total;
+}
+
+function updateLastScan() {
+    document.getElementById('last-scan').textContent = 'az önce';
+}
+
+// ── Inbox ──
+const INBOX_MESSAGES = [
+    {
+        id: 1,
+        from: 'tedarik@abc-tekstil.com.tr',
+        subject: 'Malzeme Teslim Bildirimi',
+        body: 'Sayın Depo Sorumlusu,\n\nBugün saat 14:30\'da 200 adet Thinsulate TC2303 teslimatı gerçekleştirilmiştir. İlgili irsaliyenin oluşturulup stok girişinin yapılmasını rica ederiz.\n\nSaygılarımızla,\nABC Tekstil Tedarik Birimi'
+    },
+    {
+        id: 2,
+        from: 'uretim@burbant.com',
+        subject: 'Stok Çıkış Talebi — Ford Siparişi',
+        body: 'Merhaba,\n\nFord Otosan AR-48 siparişi için 150 m² akustik elyaf Blok B\'den stoktan çıkarılacak ve sevkiyata hazırlanacaktır. Çıkış hareketini lütfen işleyiniz.\n\nTeşekkürler.'
+    },
+    {
+        id: 3,
+        from: 'satin-alma@burbant.com',
+        subject: 'Hammadde Girişi Onayı',
+        body: 'Depo,\n\n50 palet PE formülasyon hammaddesi bugün gümrükten geçip ambara kabul edilmiştir. Stok girişi yapmanızı ve Blok C\'ye yerleştirilmesini talep ediyorum.\n\nSatın Alma Departmanı'
+    },
+    {
+        id: 4,
+        from: 'sevkiyat@lojistik.com',
+        subject: '#SIP-2026-0143 Sipariş Teslim Edildi',
+        body: 'Merhaba,\n\n#SIP-2026-0143 numaralı sipariş müşteriye teslim edilmiştir. İlgili siparişi tamamlandı olarak kapatabilir misiniz?\n\nLojistik Ekibi'
+    },
+    {
+        id: 5,
+        from: 'kalite@burbant.com',
+        subject: 'Stok Durumu Bilgi Talebi',
+        body: 'Depo Birimi,\n\nThinsulate TC2303 ürününde mevcut stok durumunu öğrenmek istiyoruz. Kaç adet kaldığını bildirmenizi rica ederiz.\n\nKalite Kontrol'
+    },
+];
+
+function renderInbox() {
+    const list = document.getElementById('inbox-list');
+    list.innerHTML = '';
+    INBOX_MESSAGES.forEach(msg => {
+        const div = document.createElement('div');
+        div.className = 'msg-card unread';
+        div.id = `msg-${msg.id}`;
+        div.innerHTML = `
+            <div class="msg-from">${msg.from}</div>
+            <div class="msg-subject">${msg.subject}</div>
+            <div class="msg-preview">${msg.body}</div>
+            <div class="msg-meta">
+                <div class="msg-time">${randomTime()}</div>
+                <div class="msg-tag tag-new">Yeni</div>
+            </div>
+        `;
+        div.onclick = () => selectInboxMsg(msg);
+        list.appendChild(div);
+    });
+}
+
+function randomTime() {
+    const hrs = [9,10,11,12,13,14,15];
+    const h = hrs[Math.floor(Math.random()*hrs.length)];
+    const m = String(Math.floor(Math.random()*59)).padStart(2,'0');
+    return `${h}:${m}`;
+}
+
+async function selectInboxMsg(msg) {
+    if (state.processing) return;
+    // Mark card as processing
+    const card = document.getElementById(`msg-${msg.id}`);
+    card.className = 'msg-card processing';
+    card.querySelector('.msg-tag').className = 'msg-tag tag-process';
+    card.querySelector('.msg-tag').textContent = 'İşleniyor';
+
+    await processMessage(msg.body);
+
+    card.className = 'msg-card done';
+    card.querySelector('.msg-tag').className = 'msg-tag tag-done';
+    card.querySelector('.msg-tag').textContent = 'Yapıldı ✓';
+}
+
+// ── Quick chips ──
+const QUICK_TEMPLATES = {
+    stogu_gir:     '100 adet Thinsulate TC2303 teslim edildi, stok girişi yapılacak.',
+    irsaliye:      'Ford siparişi için 75 m² akustik elyaf irsaliyesi oluşturun.',
+    stoktan_cikar: '#SIP-2026-0155 için 50 adet ürün stoktan çıkarılacak.',
+    stok_sorgu:    'Thinsulate TC2303 stok durumu kaç adet kaldı?',
+    siparis_kapat: '#SIP-2026-0143 numaralı siparişi tamamlandı olarak kapatınız.',
+};
+function fillQuick(type) {
+    document.getElementById('msg-input').value = QUICK_TEMPLATES[type] || '';
+    document.getElementById('msg-input').focus();
+}
+
+// ── Send button ──
+function sendMessage() {
+    const text = document.getElementById('msg-input').value.trim();
+    if (!text) return;
+    document.getElementById('msg-input').value = '';
+    processMessage(text);
+}
+
+// Enter key
+document.getElementById('msg-input').addEventListener('keydown', e => {
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) sendMessage();
+});
+
+// ── Auto-scan timer (updates "last scan" time display) ──
+setInterval(() => {
+    const sec = Math.floor(Math.random()*30)+5;
+    document.getElementById('last-scan').textContent = `${sec}sn önce`;
+}, 15000);
+
+// ── Init ──
+renderInbox();
+</script>
+</body>
+</html>

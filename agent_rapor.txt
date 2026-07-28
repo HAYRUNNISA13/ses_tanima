@@ -1,0 +1,55 @@
+
+============================================================
+📦  Stok Girişi Yapıldı  [27.07.2026 15:59:54]
+------------------------------------------------------------
+Kaynak : komut_satiri
+İrsaliye No  : IR-2026-0727-0001
+Ürün         : Thinsulate TC2303
+Miktar       : 100 adet
+Blok         : A
+Yeni Stok    : 440 adet
+
+============================================================
+📄  İrsaliye Oluşturuldu  [27.07.2026 16:05:07]
+------------------------------------------------------------
+Kaynak : Sesli Komut (DEPO)
+İrsaliye No  : IR-2026-0727-0001
+Ürün         : Thinsulate TC2303
+Miktar       : 150 adet
+Firma        : Bilinmiyor
+
+============================================================
+📄  İrsaliye Oluşturuldu  [27.07.2026 16:05:16]
+------------------------------------------------------------
+Kaynak : Sesli Komut (DEPO)
+İrsaliye No  : IR-2026-0727-0002
+Ürün         : Thinsulate TC2303
+Miktar       : 150 adet
+Firma        : Bilinmiyor
+
+============================================================
+📄  İrsaliye Oluşturuldu  [27.07.2026 16:05:31]
+------------------------------------------------------------
+Kaynak : Sesli Komut (DEPO)
+İrsaliye No  : IR-2026-0727-0003
+Ürün         : Thinsulate TC2303
+Miktar       : 150 adet
+Firma        : Bilinmiyor
+
+============================================================
+📄  İrsaliye Oluşturuldu  [27.07.2026 16:06:12]
+------------------------------------------------------------
+Kaynak : Sesli Komut (DEPO)
+İrsaliye No  : IR-2026-0727-0004
+Ürün         : Thinsulate TC2303
+Miktar       : 150 adet
+Firma        : Bilinmiyor
+
+============================================================
+📄  İrsaliye Oluşturuldu  [27.07.2026 16:06:27]
+------------------------------------------------------------
+Kaynak : Sesli Komut (DEPO)
+İrsaliye No  : IR-2026-0727-0005
+Ürün         : Thinsulate TC2303
+Miktar       : 150 adet
+Firma        : Bilinmiyor
